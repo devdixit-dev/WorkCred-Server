@@ -15,7 +15,7 @@ authRouter.post('/verify', verify);
 
 authRouter.post('/resend-verification', resendEmailVerification);
 
-authRouter.get('/is-token', );
+// authRouter.get('/is-token', );
 
 authRouter.put('/forgot-password', forgotPassword);
 
