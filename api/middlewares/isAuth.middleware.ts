@@ -13,7 +13,9 @@ const isAuthenticated = async (req: Request, res: Response, next: NextFunction) 
     const decoded = verifyJwt(id);
     if(!decoded || typeof decoded === 'string') return handleResponse(res, 401, "Unauthorized access denied");
 
-    const user = await User.findById(decoded?.id).select('_id email company role').lean();
+    const user = await User.findById(decoded?.id)
+      .select('_id name email employeeId company role department designation isActive isVerified')
+      .lean();
     if(!user || !user.isActive || !user.isVerified) return handleResponse(res, 404, "User not found or verified");
 
     (req as any).user = user;

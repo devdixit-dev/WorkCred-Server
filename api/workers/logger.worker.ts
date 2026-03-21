@@ -5,9 +5,13 @@ import makeLogFile from '../utils/makeLogFile.util';
 const worker = new Worker(
   'loggerQueue',
   async (job) => {
-    console.log(`[worker] - job id: ${job.id} - job name: ${job.name}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`[worker] - job id: ${job.id} - job name: ${job.name}`);
+    }
     await makeLogFile(job.data.filename, job.data.entry);
-    console.log(`${job.data.filename} file logged`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.log(`${job.data.filename} file logged`);
+    }
   },
   {
     connection: redisConnection,
@@ -16,7 +20,9 @@ const worker = new Worker(
 );
 
 worker.on("completed", (job) => {
-  console.log(`[worker: ${job.id}] completed`);
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`[worker: ${job.id}] completed`);
+  }
 });
 
 worker.on("failed", (job, error) => {

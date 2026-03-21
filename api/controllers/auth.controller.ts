@@ -8,6 +8,36 @@ import { encodeJwt, verifyJwt } from '../utils/jwt.util';
 import emailQueue from '../queues/email.queue';
 import bcrypt from 'bcryptjs';
 
+const getCookieOptions = (ageInMs: number) => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  maxAge: ageInMs
+});
+
+const formatAuthData = (user: any, company: any) => ({
+  user: {
+    id: String(user._id),
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    employeeId: user.employeeId,
+    department: user.department || '',
+    designation: user.designation || ''
+  },
+  company: company
+    ? {
+        id: String(company._id),
+        name: company.companyName,
+        email: company.companyEmail,
+        logo: company.companyCert || '',
+        website: company.website || '',
+        workingHours: company.workingHours || { start: '09:00', end: '18:00' },
+        isOnboarded: Boolean(company.isOnboarded)
+      }
+    : null
+});
+
 export const authInit = async (req: Request, res: Response) => {
   try {
     const {
@@ -28,12 +58,16 @@ export const authInit = async (req: Request, res: Response) => {
       companyAdmin, companyContact
     });
 
-    const createEmpID = `EMP-0${company.employees.length}`;
+    const createEmpID = 'EMP-001';
 
-    await User.create({
+    const adminUser = await User.create({
       name: companyAdmin, email: companyEmail, password: String(hash),
       role: 'Admin', employeeId: createEmpID, phone: companyContact,
       company: company._id, isActive: false
+    });
+
+    await Company.findByIdAndUpdate(company._id, {
+      $addToSet: { employees: adminUser._id }
     });
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -51,14 +85,9 @@ export const authInit = async (req: Request, res: Response) => {
     const payload = { id: company._id };
     const token = encodeJwt(payload);
 
-    res.cookie('v_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'development',
-      sameSite: 'lax',
-      maxAge: 10 * 60 * 1000 // 10 min expiry
-    });
+    res.cookie('v_token', token, getCookieOptions(10 * 60 * 1000));
 
-    return handleResponse(res, 200, "Account created");
+    return handleResponse(res, 200, "Account created", { email: companyEmail });
   }
   catch (error) {
     console.error(`Error in auth init: ${error}`);
@@ -101,7 +130,7 @@ export const verify = async (req: Request, res: Response) => {
 
     res.clearCookie('v_token', {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'development',
+      secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax'
     });
 
@@ -168,19 +197,21 @@ export const signIn = async (req: Request, res: Response) => {
     const { email, password, role } = req.body;
 
     const user = await User.findOne({ email }).select("+password");
-    console.log(user);
     if(!user) {
       return handleResponse(res, 404, 'User account not exist');
     }
 
     const comparePassword = await bcrypt.compare(password, user.password);
-    console.log(comparePassword);
     if(!comparePassword) {
       return handleResponse(res, 403, 'User email or password is incorrect')
     }
 
     if(user.role !== role) {
       return handleResponse(res, 403, 'Unauthorised access denied');
+    }
+
+    if (!user.isActive || !user.isVerified) {
+      return handleResponse(res, 403, 'Your account is not verified');
     }
 
     const payload = {
@@ -193,14 +224,12 @@ export const signIn = async (req: Request, res: Response) => {
 
     const token = encodeJwt(payload);
 
-    res.cookie('a_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'development',
-      sameSite: 'lax',
-      maxAge: 30 * 60 * 1000
-    });
+    const company = await Company.findById(user.company).lean();
+    const data = formatAuthData(user, company);
 
-    return handleResponse(res, 200, 'Logged in successfully');
+    res.cookie('a_token', token, getCookieOptions(30 * 60 * 1000));
+
+    return handleResponse(res, 200, 'Logged in successfully', data);
   }
   catch (error) {
     console.error(`Error in sign in: ${error}`);
@@ -208,9 +237,49 @@ export const signIn = async (req: Request, res: Response) => {
   }
 };
 
-export const forgotPassword = (req: Request, res: Response) => {
+export const me = async (req: Request, res: Response) => {
   try {
+    const token = req.cookies.a_token;
+    if (!token) return handleResponse(res, 401, 'Unauthorized');
 
+    const decoded = verifyJwt(token);
+    if (!decoded || typeof decoded === 'string') {
+      return handleResponse(res, 401, 'Invalid session');
+    }
+
+    const user = await User.findById(decoded.id).lean();
+    if (!user || !user.isActive || !user.isVerified) {
+      return handleResponse(res, 401, 'Unauthorized');
+    }
+
+    const company = await Company.findById(user.company).lean();
+    return handleResponse(res, 200, 'Authenticated', formatAuthData(user, company));
+  }
+  catch (error) {
+    console.error(`Error in me: ${error}`);
+    return handleResponse(res, 500, "Internal server error");
+  }
+};
+
+export const logout = async (_: Request, res: Response) => {
+  try {
+    res.clearCookie('a_token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax'
+    });
+
+    return handleResponse(res, 200, 'Logged out successfully');
+  }
+  catch (error) {
+    console.error(`Error in logout: ${error}`);
+    return handleResponse(res, 500, "Internal server error");
+  }
+};
+
+export const forgotPassword = (_req: Request, res: Response) => {
+  try {
+    return handleResponse(res, 501, "Forgot password flow is not implemented yet");
   }
   catch (error) {
     console.error(`Error in forgot password: ${error}`);
@@ -218,9 +287,9 @@ export const forgotPassword = (req: Request, res: Response) => {
   }
 };
 
-export const resetPassword = (req: Request, res: Response) => {
+export const resetPassword = (_req: Request, res: Response) => {
   try {
-
+    return handleResponse(res, 501, "Reset password flow is not implemented yet");
   }
   catch (error) {
     console.error(`Error in reset password: ${error}`);

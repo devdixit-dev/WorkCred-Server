@@ -36,3 +36,74 @@ export const companyRegisterSchema = Joi.object({
     "string:min": "Company contact is at least 10 numbers long"
   })
 });
+
+export const signInSchema = Joi.object({
+  email: Joi.string().email().trim().required(),
+  password: Joi.string().min(8).max(24).trim().required(),
+  role: Joi.string().valid("Admin", "User").required()
+});
+
+export const verifyOtpSchema = Joi.object({
+  otp: Joi.string().length(6).pattern(/^\d+$/).required()
+});
+
+export const employeeSchema = Joi.object({
+  employeeId: Joi.string().min(3).max(24).trim().required(),
+  firstName: Joi.string().min(1).max(40).trim().required(),
+  lastName: Joi.string().max(40).trim().allow("").default(""),
+  email: Joi.string().email().trim().allow("").default(""),
+  password: Joi.string().min(8).max(24).trim().allow("").default("password123"),
+  department: Joi.string().max(40).trim().allow("").default(""),
+  designation: Joi.string().max(60).trim().allow("").default("")
+});
+
+export const onboardingSchema = Joi.object({
+  employees: Joi.array().items(employeeSchema).default([]),
+  workingHours: Joi.object({
+    start: Joi.string().pattern(/^\d{2}:\d{2}$/).required(),
+    end: Joi.string().pattern(/^\d{2}:\d{2}$/).required()
+  }).optional(),
+  companyDetails: Joi.object({
+    logo: Joi.string().allow("").default(""),
+    website: Joi.string().uri().allow("").default("")
+  }).optional()
+});
+
+export const createEmployeeSchema = Joi.object({
+  employeeId: Joi.string().min(3).max(24).trim().required(),
+  firstName: Joi.string().min(1).max(40).trim().required(),
+  lastName: Joi.string().max(40).trim().allow("").default(""),
+  email: Joi.string().email().trim().allow("").default(""),
+  phone: Joi.string().pattern(/^\d{10}$/).allow("").optional(),
+  department: Joi.string().max(40).trim().allow("").default(""),
+  designation: Joi.string().max(60).trim().allow("").default(""),
+  joiningDate: Joi.date().optional(),
+  basicSalary: Joi.number().min(0).required(),
+  hra: Joi.number().min(0).optional().default(0),
+  allowance: Joi.number().min(0).optional().default(0),
+  password: Joi.string().min(8).max(24).trim().allow("").default("password123")
+});
+
+export const saveAttendanceSchema = Joi.object({
+  date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+  records: Joi.array().items(
+    Joi.object({
+      employeeId: Joi.string().required(),
+      status: Joi.string().valid('present', 'absent', 'half-day', 'leave', 'weekend').required(),
+      checkIn: Joi.string().allow('').optional(),
+      checkOut: Joi.string().allow('').optional()
+    })
+  ).required()
+});
+
+export const applyLeaveSchema = Joi.object({
+  leaveType: Joi.string().valid('casual', 'sick', 'earned', 'maternity', 'paternity', 'unpaid').required(),
+  startDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+  endDate: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
+  reason: Joi.string().min(3).max(400).required()
+});
+
+export const leaveActionSchema = Joi.object({
+  status: Joi.string().valid('approved', 'rejected').required(),
+  comments: Joi.string().allow('').optional()
+});
