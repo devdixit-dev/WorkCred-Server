@@ -44,12 +44,33 @@ const companySchema = new mongoose.Schema({
     trim: true,
     required: true
   },
-  employees: [{
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    trim: true,
-    unique: true,
-  }],
+  website: {
+    type: String,
+    trim: true
+  },
+  workingHours: {
+    start: {
+      type: String,
+      default: "09:00"
+    },
+    end: {
+      type: String,
+      default: "18:00"
+    }
+  },
+  isOnboarded: {
+    type: Boolean,
+    default: false
+  },
+  // Keep this field consistently initialized to avoid undefined index entries.
+  // (Some older databases may still have a stale unique index on `employees`.)
+  employees: {
+    type: [{
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    }],
+    default: []
+  },
   isVerified: {
     type: Boolean,
     default: false

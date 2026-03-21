@@ -38,9 +38,9 @@ const userSchema = new mongoose.Schema({
   },
   phone: {
     type: Number,
-    min: 10,
-    default: 0,
-    unique: true
+    default: undefined,
+    unique: true,
+    sparse: true
   },
   dob: {
     type: Date,
